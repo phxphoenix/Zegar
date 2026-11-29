@@ -4,11 +4,21 @@
 // ============================================================================
 
 import { i18n } from '../i18n.js';
+import {
+  loadModuleSettings,
+  saveModuleSettings,
+  pickAllowedValue
+} from '../moduleSettings.js';
+
+const ALLOWED_MODES = ['digital', 'words'];
+const DEFAULT_SETTINGS = {
+  mode: 'digital'
+};
 
 const state = {
   h: 9,
   m: 15,
-  mode: 'digital', // 'digital' | 'words'
+  mode: DEFAULT_SETTINGS.mode, // 'digital' | 'words'
   lang: 'pl'
 };
 
@@ -16,6 +26,23 @@ let callbacks = {
   onQuestionReady: null,
   onManualResetStreak: null
 };
+
+function sanitizeClockSettings(raw) {
+  return {
+    mode: pickAllowedValue(raw?.mode, ALLOWED_MODES, DEFAULT_SETTINGS.mode)
+  };
+}
+
+function syncSettingsFromStorage() {
+  const saved = loadModuleSettings('clock', DEFAULT_SETTINGS, sanitizeClockSettings);
+  state.mode = saved.mode;
+}
+
+function persistSettings() {
+  saveModuleSettings('clock', {
+    mode: state.mode
+  });
+}
 
 function getDayPeriodInfo(h) {
   if (h >= 5 && h < 12) {
@@ -182,6 +209,7 @@ export const clockModule = {
   id: 'clock',
 
   mountStage(stageContainer, lang) {
+    syncSettingsFromStorage();
     state.lang = lang;
     const dict = i18n[state.lang].clock;
     stageContainer.innerHTML = `
@@ -221,6 +249,7 @@ export const clockModule = {
   },
 
   mountConfig(configContainer, lang, hooks) {
+    syncSettingsFromStorage();
     state.lang = lang;
     callbacks = { ...callbacks, ...hooks };
     const dict = i18n[state.lang].clock;
@@ -286,7 +315,8 @@ export const clockModule = {
     });
 
     document.getElementById('mode-select').addEventListener('change', (e) => {
-      state.mode = e.target.value;
+      state.mode = pickAllowedValue(e.target.value, ALLOWED_MODES, DEFAULT_SETTINGS.mode);
+      persistSettings();
       if (callbacks.onQuestionReady) {
         callbacks.onQuestionReady(this.generateQuestion(state.lang, false));
       }
@@ -306,6 +336,7 @@ export const clockModule = {
   },
 
   generateQuestion(lang, randomize = true) {
+    syncSettingsFromStorage();
     if (lang) state.lang = lang;
     if (randomize) {
       state.h = Math.floor(Math.random() * 24);
@@ -352,6 +383,7 @@ export const clockModule = {
   },
 
   getRankingPayload() {
+    syncSettingsFromStorage();
     return {
       moduleId: 'clock',
       mode: state.mode,

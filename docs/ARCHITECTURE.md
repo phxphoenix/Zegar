@@ -7,9 +7,10 @@ Niniejszy dokument opisuje architekturę systemu, przepływ danych, zarządzanie
 ## 1. Zasady projektowe
 
 1. **Zero-build runtime**: Kod źródłowy w warstwie produkcyjnej działa bezpośrednio w przeglądarce za pośrednictwem natywnych modułów ECMAScript (`type="module"`).
-2. **Modularny kontrakt (Plugin Architecture)**: Każdy dział wiedzy (Zegar, Matematyka, Ortografia) jest autonomicznym modułem implementującym ujednolicony interfejs.
+2. **Modularny kontrakt (Plugin Architecture)**: Każdy dział wiedzy (Zegar, Matematyka, Ortografia, Flaga/Logo itd.) jest autonomicznym modułem implementującym ujednolicony interfejs.
 3. **Izolacja danych i stanów**: Powłoka aplikacji (`app.js`) nie posiada zakodowanej wiedzy domenowej o specyfice zadań; zarządza jedynie uniwersalnymi seriami punktowymi, przełączaniem widoków, językiem oraz interfejsem użytkownika.
-4. **Odporność na brak sieci (Offline-First Fallback)**: Wszystkie operacje rankingowe próbują w pierwszej kolejności zsynchronizować stan z chmurą Firebase RTDB, a w razie braku sieci natychmiast korzystają z lokalnej pamięci `localStorage`.
+4. **Trwałość ustawień modułów**: Zmiany w konfiguracji dowolnego modułu są trwale zapisywane w `localStorage` przez serwis `moduleSettings.js` (`zegar_module_settings_v1`) z walidacją schematu i bezpiecznym powrotem do wartości domyślnych.
+5. **Odporność na brak sieci (Offline-First Fallback)**: Wszystkie operacje rankingowe próbują w pierwszej kolejności zsynchronizować stan z chmurą Firebase RTDB, a w razie braku sieci natychmiast korzystają z lokalnej pamięci `localStorage`.
 
 ---
 

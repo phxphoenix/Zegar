@@ -4,10 +4,23 @@
 // ============================================================================
 
 import { i18n } from '../i18n.js';
+import {
+  loadModuleSettings,
+  saveModuleSettings,
+  pickAllowedValue,
+  pickAllowedArray
+} from '../moduleSettings.js';
+
+const ALLOWED_GRADES = [1, 2, 3];
+const ALLOWED_OPS = ['add', 'sub', 'mul', 'div'];
+const DEFAULT_SETTINGS = {
+  grade: 1,
+  ops: ['add', 'sub']
+};
 
 const state = {
-  grade: 1, // 1 | 2 | 3
-  ops: ['add', 'sub'], // 'add' | 'sub' | 'mul' | 'div'
+  grade: DEFAULT_SETTINGS.grade, // 1 | 2 | 3
+  ops: [...DEFAULT_SETTINGS.ops], // 'add' | 'sub' | 'mul' | 'div'
   currentQuestion: null, // { op, a, b, answer, options }
   hintVisible: false,
   lang: 'pl'
@@ -17,6 +30,34 @@ let callbacks = {
   onQuestionReady: null,
   onManualResetStreak: null
 };
+
+function arraysEqual(a, b) {
+  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, idx) => v === b[idx]);
+}
+
+function sanitizeMathSettings(raw) {
+  return {
+    grade: pickAllowedValue(Number(raw?.grade), ALLOWED_GRADES, DEFAULT_SETTINGS.grade),
+    ops: pickAllowedArray(raw?.ops, ALLOWED_OPS, DEFAULT_SETTINGS.ops)
+  };
+}
+
+function syncSettingsFromStorage() {
+  const saved = loadModuleSettings('math', DEFAULT_SETTINGS, sanitizeMathSettings);
+  if (saved.grade !== state.grade || !arraysEqual(saved.ops, state.ops)) {
+    state.grade = saved.grade;
+    state.ops = saved.ops;
+    state.currentQuestion = null;
+    state.hintVisible = false;
+  }
+}
+
+function persistSettings() {
+  saveModuleSettings('math', {
+    grade: state.grade,
+    ops: [...state.ops]
+  });
+}
 
 const OP_BADGE_STYLES = {
   add: { icon: '➕', colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
@@ -486,6 +527,7 @@ export const mathModule = {
   id: 'math',
 
   mountStage(stageContainer, lang) {
+    syncSettingsFromStorage();
     state.lang = lang;
     const dict = i18n[state.lang].math;
     stageContainer.innerHTML = `
@@ -528,6 +570,7 @@ export const mathModule = {
   },
 
   mountConfig(configContainer, lang, hooks) {
+    syncSettingsFromStorage();
     state.lang = lang;
     callbacks = { ...callbacks, ...hooks };
 
@@ -602,6 +645,7 @@ export const mathModule = {
           const selectedGrade = parseInt(btn.getAttribute('data-grade'), 10);
           if (state.grade === selectedGrade) return;
           state.grade = selectedGrade;
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
@@ -619,6 +663,7 @@ export const mathModule = {
           } else {
             state.ops = [...state.ops, opKey];
           }
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
@@ -632,6 +677,7 @@ export const mathModule = {
   },
 
   generateQuestion(lang, randomize = true) {
+    syncSettingsFromStorage();
     if (lang) state.lang = lang;
     if (randomize || !state.currentQuestion) {
       const chosenOp = state.ops[Math.floor(Math.random() * state.ops.length)] || 'add';
@@ -670,6 +716,7 @@ export const mathModule = {
   },
 
   getRankingPayload() {
+    syncSettingsFromStorage();
     return {
       moduleId: 'math',
       mode: 'math',

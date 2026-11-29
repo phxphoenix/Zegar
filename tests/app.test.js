@@ -147,4 +147,27 @@ describe('app - Integracja powłoki aplikacji (App Shell & Quiz Engine)', () => 
 
     assert.ok(rankingModal.classList.contains('hidden'), 'Modal rankingu powinien być zamknięty po naciśnięciu Escape');
   });
+
+  it('zapisuje ustawienia modułów w localStorage z poziomu interfejsu aplikacji', () => {
+    const tabs = document.querySelectorAll('#module-tabs button');
+    const orthoTab = tabs[2];
+    const clockTab = tabs[0];
+
+    // Przełącz na Ortografię i zmień tryb wyzwania na "spot" (Bystre oko)
+    orthoTab.click();
+    const modeSelect = document.getElementById('ortho-mode-select');
+    modeSelect.value = 'spot';
+    modeSelect.dispatchEvent(new env.window.Event('change'));
+
+    const rawSaved = localStorage.getItem('zegar_module_settings_v1');
+    assert.ok(rawSaved, 'Ustawienia powinny zostać zapisane w localStorage');
+    const parsed = JSON.parse(rawSaved);
+    assert.strictEqual(parsed.orthography.quizMode, 'spot');
+
+    // Przełącz na Zegar i z powrotem na Ortografię — tryb i tytuł pytania zostają zachowane
+    clockTab.click();
+    orthoTab.click();
+    assert.strictEqual(document.getElementById('ortho-mode-select').value, 'spot');
+    assert.ok(document.getElementById('question-title').textContent.includes('Bystre'));
+  });
 });

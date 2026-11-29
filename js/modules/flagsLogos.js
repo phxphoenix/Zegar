@@ -14,14 +14,27 @@ import {
   FLAGS_DATA,
   LOGOS_DATA
 } from './flagsLogosData.js';
+import {
+  loadModuleSettings,
+  saveModuleSettings,
+  pickAllowedValue,
+  pickAllowedArray
+} from '../moduleSettings.js';
 
 const ALL_CONTINENT_IDS = FLAG_CONTINENTS.map(c => c.id);
 const ALL_LOGO_CATEGORY_IDS = LOGO_CATEGORIES.map(c => c.id);
+const ALLOWED_QUIZ_TYPES = ['flags', 'logos'];
+
+const DEFAULT_SETTINGS = {
+  quizType: 'flags',
+  continents: [...ALL_CONTINENT_IDS],
+  logoCategories: [...ALL_LOGO_CATEGORY_IDS]
+};
 
 const state = {
-  quizType: 'flags', // 'flags' | 'logos' (brak wielokrotnego wyboru)
-  continents: [...ALL_CONTINENT_IDS], // wielokrotny wybór dla flag
-  logoCategories: [...ALL_LOGO_CATEGORY_IDS], // wielokrotny wybór dla logotypów
+  quizType: DEFAULT_SETTINGS.quizType, // 'flags' | 'logos' (brak wielokrotnego wyboru)
+  continents: [...DEFAULT_SETTINGS.continents], // wielokrotny wybór dla flag
+  logoCategories: [...DEFAULT_SETTINGS.logoCategories], // wielokrotny wybór dla logotypów
   currentQuestion: null, // { item, optionItems, correctAnswer, options, quizType }
   hintVisible: false,
   recentIds: [],
@@ -32,6 +45,43 @@ let callbacks = {
   onQuestionReady: null,
   onManualResetStreak: null
 };
+
+function arraysEqual(a, b) {
+  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, idx) => v === b[idx]);
+}
+
+function sanitizeFlagsLogosSettings(raw) {
+  return {
+    quizType: pickAllowedValue(raw?.quizType, ALLOWED_QUIZ_TYPES, DEFAULT_SETTINGS.quizType),
+    continents: pickAllowedArray(raw?.continents, ALL_CONTINENT_IDS, DEFAULT_SETTINGS.continents),
+    logoCategories: pickAllowedArray(raw?.logoCategories, ALL_LOGO_CATEGORY_IDS, DEFAULT_SETTINGS.logoCategories)
+  };
+}
+
+function syncSettingsFromStorage() {
+  const saved = loadModuleSettings('flags_logos', DEFAULT_SETTINGS, sanitizeFlagsLogosSettings);
+  const changed =
+    saved.quizType !== state.quizType ||
+    !arraysEqual(saved.continents, state.continents) ||
+    !arraysEqual(saved.logoCategories, state.logoCategories);
+
+  if (changed) {
+    state.quizType = saved.quizType;
+    state.continents = saved.continents;
+    state.logoCategories = saved.logoCategories;
+    state.currentQuestion = null;
+    state.recentIds = [];
+    state.hintVisible = false;
+  }
+}
+
+function persistSettings() {
+  saveModuleSettings('flags_logos', {
+    quizType: state.quizType,
+    continents: [...state.continents],
+    logoCategories: [...state.logoCategories]
+  });
+}
 
 const CONTINENT_BADGE_STYLES = {
   europe: 'bg-blue-100 text-blue-800 border-blue-300',
@@ -61,6 +111,7 @@ function getItemDisplayName(item, lang) {
 }
 
 export function getFilteredPool() {
+  syncSettingsFromStorage();
   if (state.quizType === 'logos') {
     const pool = LOGOS_DATA.filter(item => state.logoCategories.includes(item.category));
     return pool.length > 0 ? pool : LOGOS_DATA;
@@ -280,6 +331,7 @@ export const flagsLogosModule = {
   id: 'flags_logos',
 
   mountStage(stageContainer, lang) {
+    syncSettingsFromStorage();
     state.lang = lang;
     const dict = i18n[state.lang].flags_logos;
 
@@ -321,6 +373,7 @@ export const flagsLogosModule = {
   },
 
   mountConfig(configContainer, lang, hooks) {
+    syncSettingsFromStorage();
     state.lang = lang;
     callbacks = { ...callbacks, ...hooks };
 
@@ -445,8 +498,9 @@ export const flagsLogosModule = {
         btn.addEventListener('click', () => {
           const selectedType = btn.getAttribute('data-quiz-type');
           if (state.quizType === selectedType) return; // brak wielokrotnego wyboru
-          state.quizType = selectedType;
+          state.quizType = pickAllowedValue(selectedType, ALLOWED_QUIZ_TYPES, DEFAULT_SETTINGS.quizType);
           state.recentIds = [];
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           const nextQ = this.generateQuestion(state.lang, true);
@@ -465,6 +519,7 @@ export const flagsLogosModule = {
           } else {
             state.continents = [...state.continents, contKey];
           }
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           const nextQ = this.generateQuestion(state.lang, true);
@@ -476,6 +531,7 @@ export const flagsLogosModule = {
 
       document.getElementById('fl-select-all-continents')?.addEventListener('click', () => {
         state.continents = [...ALL_CONTINENT_IDS];
+        persistSettings();
         renderConfigDOM();
         if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
         const nextQ = this.generateQuestion(state.lang, true);
@@ -493,6 +549,7 @@ export const flagsLogosModule = {
           } else {
             state.logoCategories = [...state.logoCategories, catKey];
           }
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           const nextQ = this.generateQuestion(state.lang, true);
@@ -504,6 +561,7 @@ export const flagsLogosModule = {
 
       document.getElementById('fl-select-all-categories')?.addEventListener('click', () => {
         state.logoCategories = [...ALL_LOGO_CATEGORY_IDS];
+        persistSettings();
         renderConfigDOM();
         if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
         const nextQ = this.generateQuestion(state.lang, true);
@@ -517,6 +575,7 @@ export const flagsLogosModule = {
   },
 
   generateQuestion(lang, randomize = true) {
+    syncSettingsFromStorage();
     if (lang) state.lang = lang;
     if (randomize || !state.currentQuestion || state.currentQuestion.quizType !== state.quizType) {
       const item = pickRandomItem();
@@ -558,6 +617,7 @@ export const flagsLogosModule = {
   },
 
   getRankingPayload() {
+    syncSettingsFromStorage();
     return {
       moduleId: 'flags_logos',
       mode: state.quizType, // 'flags' | 'logos'

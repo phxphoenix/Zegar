@@ -6,13 +6,32 @@
 
 import { i18n } from '../i18n.js';
 import { ORTHOGRAPHY_WORDS } from './orthographyData.js';
+import {
+  loadModuleSettings,
+  saveModuleSettings,
+  pickAllowedValue,
+  pickAllowedArray
+} from '../moduleSettings.js';
+
+const ALLOWED_GRADES = [1, 2, 3];
+const ALLOWED_CATEGORIES = ['u_o', 'rz_z', 'ch_h'];
+const ALLOWED_RULE_FILTERS = ['all', 'explainable', 'memory'];
+const ALLOWED_QUIZ_MODES = ['gap', 'word', 'spot'];
+
+const DEFAULT_SETTINGS = {
+  grade: 1,
+  categories: ['u_o', 'rz_z', 'ch_h'],
+  ruleFilter: 'all',
+  quizMode: 'gap',
+  showContextSentence: true
+};
 
 const state = {
-  grade: 1, // 1 | 2 | 3
-  categories: ['u_o', 'rz_z', 'ch_h'], // 'u_o' | 'rz_z' | 'ch_h'
-  ruleFilter: 'all', // 'all' | 'explainable' | 'memory'
-  quizMode: 'gap', // 'gap' | 'word' | 'spot'
-  showContextSentence: true,
+  grade: DEFAULT_SETTINGS.grade, // 1 | 2 | 3
+  categories: [...DEFAULT_SETTINGS.categories], // 'u_o' | 'rz_z' | 'ch_h'
+  ruleFilter: DEFAULT_SETTINGS.ruleFilter, // 'all' | 'explainable' | 'memory'
+  quizMode: DEFAULT_SETTINGS.quizMode, // 'gap' | 'word' | 'spot'
+  showContextSentence: DEFAULT_SETTINGS.showContextSentence,
   currentQuestion: null, // { item, correctAnswer, options, mode }
   hintVisible: false,
   recentIds: [],
@@ -23,6 +42,54 @@ let callbacks = {
   onQuestionReady: null,
   onManualResetStreak: null
 };
+
+function arraysEqual(a, b) {
+  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, idx) => v === b[idx]);
+}
+
+function sanitizeOrthoSettings(raw) {
+  return {
+    grade: pickAllowedValue(Number(raw?.grade), ALLOWED_GRADES, DEFAULT_SETTINGS.grade),
+    categories: pickAllowedArray(raw?.categories, ALLOWED_CATEGORIES, DEFAULT_SETTINGS.categories),
+    ruleFilter: pickAllowedValue(raw?.ruleFilter, ALLOWED_RULE_FILTERS, DEFAULT_SETTINGS.ruleFilter),
+    quizMode: pickAllowedValue(raw?.quizMode, ALLOWED_QUIZ_MODES, DEFAULT_SETTINGS.quizMode),
+    showContextSentence:
+      typeof raw?.showContextSentence === 'boolean'
+        ? raw.showContextSentence
+        : DEFAULT_SETTINGS.showContextSentence
+  };
+}
+
+function syncSettingsFromStorage() {
+  const saved = loadModuleSettings('orthography', DEFAULT_SETTINGS, sanitizeOrthoSettings);
+  const poolOrModeChanged =
+    saved.grade !== state.grade ||
+    !arraysEqual(saved.categories, state.categories) ||
+    saved.ruleFilter !== state.ruleFilter ||
+    saved.quizMode !== state.quizMode;
+
+  if (poolOrModeChanged) {
+    state.grade = saved.grade;
+    state.categories = saved.categories;
+    state.ruleFilter = saved.ruleFilter;
+    state.quizMode = saved.quizMode;
+    state.currentQuestion = null;
+    state.recentIds = [];
+    state.hintVisible = false;
+  }
+
+  state.showContextSentence = saved.showContextSentence;
+}
+
+function persistSettings() {
+  saveModuleSettings('orthography', {
+    grade: state.grade,
+    categories: [...state.categories],
+    ruleFilter: state.ruleFilter,
+    quizMode: state.quizMode,
+    showContextSentence: state.showContextSentence
+  });
+}
 
 const CATEGORY_BADGE_STYLES = {
   u_o: { colorClass: 'bg-indigo-100 text-indigo-800 border-indigo-300' },
@@ -280,6 +347,7 @@ export const orthographyModule = {
   id: 'orthography',
 
   mountStage(stageContainer, lang) {
+    syncSettingsFromStorage();
     state.lang = lang;
     const dict = i18n[state.lang].orthography;
 
@@ -321,6 +389,7 @@ export const orthographyModule = {
   },
 
   mountConfig(configContainer, lang, hooks) {
+    syncSettingsFromStorage();
     state.lang = lang;
     callbacks = { ...callbacks, ...hooks };
 
@@ -452,6 +521,7 @@ export const orthographyModule = {
           const selectedGrade = parseInt(btn.getAttribute('data-grade'), 10);
           if (state.grade === selectedGrade) return;
           state.grade = selectedGrade;
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
@@ -469,6 +539,7 @@ export const orthographyModule = {
           } else {
             state.categories = [...state.categories, catKey];
           }
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
@@ -482,6 +553,7 @@ export const orthographyModule = {
           const rfKey = btn.getAttribute('data-rule');
           if (state.ruleFilter === rfKey) return;
           state.ruleFilter = rfKey;
+          persistSettings();
           renderConfigDOM();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
@@ -493,7 +565,8 @@ export const orthographyModule = {
       const modeSelect = document.getElementById('ortho-mode-select');
       if (modeSelect) {
         modeSelect.addEventListener('change', (e) => {
-          state.quizMode = e.target.value;
+          state.quizMode = pickAllowedValue(e.target.value, ALLOWED_QUIZ_MODES, DEFAULT_SETTINGS.quizMode);
+          persistSettings();
           if (callbacks.onManualResetStreak) callbacks.onManualResetStreak(false);
           if (callbacks.onQuestionReady) {
             // Przebudowujemy aktualne słówko pod nowy tryb bez konieczności losowania innego
@@ -513,6 +586,7 @@ export const orthographyModule = {
       if (contextCheckbox) {
         contextCheckbox.addEventListener('change', (e) => {
           state.showContextSentence = e.target.checked;
+          persistSettings();
           updateOrthoStageUI(state.lang);
         });
       }
@@ -522,6 +596,7 @@ export const orthographyModule = {
   },
 
   generateQuestion(lang, randomize = true) {
+    syncSettingsFromStorage();
     if (lang) state.lang = lang;
     if (randomize || !state.currentQuestion) {
       const item = pickRandomWordItem();
@@ -554,6 +629,7 @@ export const orthographyModule = {
   },
 
   getRankingPayload() {
+    syncSettingsFromStorage();
     return {
       moduleId: 'orthography',
       mode: state.quizMode,
