@@ -74,15 +74,14 @@ describe('math - Moduł matematyki (Klasy 1-3)', () => {
     mathModule.mountStage(stage, 'pl');
     mathModule.mountConfig(config, 'pl', {});
 
-    const opButtons = config.querySelectorAll('.math-op-btn');
-    const opMap = {};
-    opButtons.forEach(b => { opMap[b.getAttribute('data-op')] = b; });
+    const clickOp = (op) => config.querySelector(`.math-op-btn[data-op="${op}"]`).click();
+    const isOpActive = (op) => config.querySelector(`.math-op-btn[data-op="${op}"]`).classList.contains('bg-emerald-600');
 
-    // Test dzielenia (div)
-    // Wyłącz add i sub, włącz div
-    if (opMap.add.classList.contains('bg-emerald-600')) opMap.add.click();
-    if (opMap.sub.classList.contains('bg-emerald-600')) opMap.sub.click();
-    if (!opMap.div.classList.contains('bg-emerald-600')) opMap.div.click();
+    // Test dzielenia (div): najpierw włącz div, potem wyłącz add i sub
+    if (!isOpActive('div')) clickOp('div');
+    if (isOpActive('add')) clickOp('add');
+    if (isOpActive('sub')) clickOp('sub');
+    assert.deepStrictEqual(mathModule.getRankingPayload().meta.ops, ['div']);
 
     for (let i = 0; i < 15; i++) {
       const q = mathModule.generateQuestion('pl', true);
@@ -91,9 +90,10 @@ describe('math - Moduł matematyki (Klasy 1-3)', () => {
       assert.ok(ans >= 1, 'Wynik dzielenia powinien być >= 1');
     }
 
-    // Test mnożenia (mul)
-    opMap.mul.click();
-    opMap.div.click();
+    // Test mnożenia (mul): najpierw włącz mul, potem wyłącz div
+    clickOp('mul');
+    clickOp('div');
+    assert.deepStrictEqual(mathModule.getRankingPayload().meta.ops, ['mul']);
 
     for (let i = 0; i < 15; i++) {
       const q = mathModule.generateQuestion('pl', true);
