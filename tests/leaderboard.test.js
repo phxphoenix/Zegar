@@ -4,6 +4,8 @@ import { createTestDOM } from './helpers/dom.js';
 import {
   leaderboardState,
   resolveEntryModuleId,
+  resolveStorageBucketKey,
+  formatEntryBadge,
   sortLeaderboard,
   qualifiesForTop10,
   fetchLeaderboard,
@@ -13,6 +15,7 @@ import {
   submitTop10Score,
   updateRankingModalHeader
 } from '../js/leaderboard.js';
+import { i18n } from '../js/i18n.js';
 
 describe('leaderboard - Moduł rankingu Top 10', () => {
   let env;
@@ -305,6 +308,174 @@ describe('leaderboard - Moduł rankingu Top 10', () => {
       assert.ok(container.textContent.includes('ZnawcaMarek'));
       assert.ok(!container.textContent.includes('Geograf'));
       assert.ok(container.textContent.includes('🏷️ Logotypy • Moto, Tech'));
+    });
+  });
+
+  describe('Ranking Top 10 dla modułu Mix (AC-10)', () => {
+    it('rozpoznaje moduleId="mix", mode="mix" oraz zwraca osobny klucz koszyka "mix"', () => {
+      assert.strictEqual(resolveEntryModuleId({ moduleId: 'mix' }), 'mix');
+      assert.strictEqual(resolveEntryModuleId({ mode: 'mix' }), 'mix');
+      assert.strictEqual(resolveStorageBucketKey('mix'), 'mix');
+    });
+
+    it('formatuje dedykowaną odznakę Mix bez cofania się do Zegara', () => {
+      const badgeAll = formatEntryBadge(
+        {
+          moduleId: 'mix',
+          mode: 'mix',
+          meta: {
+            includedModules: ['clock', 'math', 'orthography', 'flags_logos'],
+            selectionMode: 'balanced'
+          }
+        },
+        i18n.pl
+      );
+      assert.ok(badgeAll.text.startsWith('🎲 Mix • '));
+      assert.ok(badgeAll.text.includes('🕒🧮✍️🚩'));
+      assert.ok(badgeAll.className.includes('bg-indigo-100'));
+
+      const badgeSubset = formatEntryBadge(
+        {
+          moduleId: 'mix',
+          mode: 'mix',
+          meta: {
+            includedModules: ['math', 'orthography'],
+            selectionMode: 'balanced'
+          }
+        },
+        i18n.en
+      );
+      assert.strictEqual(badgeSubset.text, '🎲 Mix • 🧮✍️');
+      assert.ok(!badgeSubset.text.includes('🕒'));
+
+      const badgeBalancedFallback = formatEntryBadge(
+        {
+          moduleId: 'mix',
+          mode: 'mix',
+          meta: { selectionMode: 'balanced' }
+        },
+        i18n.pl
+      );
+      assert.strictEqual(badgeBalancedFallback.text, '🎲 Mix • Zbalansowany');
+      assert.ok(!badgeBalancedFallback.text.includes('🕒'));
+
+      const badgeRandomFallback = formatEntryBadge(
+        {
+          mode: 'mix',
+          meta: { includedModules: [], selectionMode: 'random' }
+        },
+        i18n.en
+      );
+      assert.strictEqual(badgeRandomFallback.text, '🎲 Mix • Random');
+      assert.ok(!badgeRandomFallback.text.includes('🕒'));
+    });
+
+    it('aktualizuje nagłówek modala na "🏆 Top 10 – 🎲 Mix" w PL i EN', () => {
+      const title = document.getElementById('ranking-modal-title');
+      updateRankingModalHeader('pl', 'mix');
+      assert.strictEqual(title.textContent, '🏆 Top 10 – 🎲 Mix');
+
+      updateRankingModalHeader('en', 'mix');
+      assert.strictEqual(title.textContent, '🏆 Top 10 – 🎲 Mix');
+    });
+
+    it('izoluje wyniki byModule.mix od pozostałych modułów i zapisuje w dedykowanym koszyku Top 10', async () => {
+      leaderboardState.byModule = {
+        clock: [{ id: 'c1', name: 'Zegarowy', score: 11, moduleId: 'clock', mode: 'digital', date: '2026-12-01T10:00:00Z' }],
+        math: [{ id: 'm1', name: 'Matematyk', score: 12, moduleId: 'math', mode: 'math', date: '2026-12-01T10:00:00Z' }],
+        orthography: [{ id: 'o1', name: 'Ortograf', score: 13, moduleId: 'orthography', mode: 'gap', date: '2026-12-01T10:00:00Z' }],
+        flags_logos_flags: [{ id: 'ff1', name: 'Flagowy', score: 14, moduleId: 'flags_logos', mode: 'flags', date: '2026-12-01T10:00:00Z' }],
+        flags_logos_logos: [{ id: 'fl1', name: 'Logowy', score: 15, moduleId: 'flags_logos', mode: 'logos', date: '2026-12-01T10:00:00Z' }],
+        mix: [
+          {
+            id: 'x1',
+            name: 'MistrzMix',
+            score: 18,
+            moduleId: 'mix',
+            mode: 'mix',
+            meta: { includedModules: ['math', 'orthography'], selectionMode: 'balanced' },
+            date: '2026-12-01T11:00:00Z'
+          }
+        ]
+      };
+
+      renderRankingList('pl', 'mix');
+      const container = document.getElementById('ranking-list-container');
+      assert.ok(container.textContent.includes('MistrzMix'));
+      assert.ok(container.textContent.includes('🎲 Mix • 🧮✍️'));
+      assert.ok(!container.textContent.includes('Zegarowy'));
+      assert.ok(!container.textContent.includes('Matematyk'));
+      assert.ok(!container.textContent.includes('Ortograf'));
+      assert.ok(!container.textContent.includes('Flagowy'));
+      assert.ok(!container.textContent.includes('Logowy'));
+
+      renderRankingList('pl', 'clock');
+      assert.ok(container.textContent.includes('Zegarowy'));
+      assert.ok(!container.textContent.includes('MistrzMix'));
+
+      let putUrl = null;
+      let putPayload = null;
+      env.setMockFetch(async (url, options) => {
+        if (options && options.method === 'PUT') {
+          putUrl = url;
+          putPayload = JSON.parse(options.body);
+          return { ok: true, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            clock: leaderboardState.byModule.clock,
+            mix: leaderboardState.byModule.mix
+          })
+        };
+      });
+
+      leaderboardState.pendingScore = {
+        score: 21,
+        moduleId: 'mix',
+        mode: 'mix',
+        meta: { includedModules: ['clock', 'math'], selectionMode: 'random' }
+      };
+      document.getElementById('player-name-input').value = 'NowyMix';
+
+      await submitTop10Score('pl');
+
+      assert.ok(putUrl && putUrl.endsWith('/leaderboard/mix.json'));
+      assert.strictEqual(putPayload[0].name, 'NowyMix');
+      assert.strictEqual(putPayload[0].moduleId, 'mix');
+      assert.strictEqual(putPayload[0].mode, 'mix');
+      const savedV2 = JSON.parse(localStorage.getItem('zegar_leaderboards_by_module_v2'));
+      assert.strictEqual(savedV2.mix.length, 2);
+      assert.strictEqual(savedV2.clock.length, 1);
+      assert.strictEqual(savedV2.clock[0].name, 'Zegarowy');
+    });
+
+    it('renderuje nazwy i metadane bezpiecznie przez textContent (brak wstrzykiwania HTML)', () => {
+      leaderboardState.byModule = {
+        mix: [
+          {
+            id: 'xss1',
+            name: '<img src=x onerror=alert(1)>',
+            score: 16,
+            moduleId: 'mix',
+            mode: 'mix',
+            meta: {
+              includedModules: ['<script>alert(1)</script>', '__proto__', 'math'],
+              selectionMode: '<svg onload=alert(1)>',
+              customBadge: '<b>Injected</b>'
+            },
+            date: '2026-12-01T12:00:00Z'
+          }
+        ]
+      };
+
+      renderRankingList('pl', 'mix');
+      const container = document.getElementById('ranking-list-container');
+      assert.strictEqual(container.querySelectorAll('img, script, svg, b').length, 0);
+      assert.ok(container.textContent.includes('<img src=x onerror=alert(1)>'));
+      assert.ok(container.textContent.includes('🎲 Mix • 🧮'));
+      assert.ok(!container.textContent.includes('<b>Injected</b>'));
+      assert.ok(!container.textContent.includes('<script>'));
     });
   });
 });

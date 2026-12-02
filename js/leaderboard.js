@@ -27,7 +27,7 @@ const ORTHO_CAT_SHORT = {
 export const leaderboardState = {
   activeModuleId: 'clock',
   activeSubMode: 'flags', // 'flags' | 'logos' (dla modułu flags_logos)
-  byModule: {}, // { clock: [...], math: [...], orthography: [...], flags_logos_flags: [...], flags_logos_logos: [...] }
+  byModule: {}, // { clock: [...], math: [...], orthography: [...], flags_logos_flags: [...], flags_logos_logos: [...], mix: [...] }
   list: [],     // Aktualnie wyświetlana lista Top 10 dla aktywnego modułu/podtrybu
   pendingScore: null, // { score: number, moduleId: string, mode: string, meta: object }
   lastSavedId: null,
@@ -61,6 +61,9 @@ export function resolveEntryModuleId(entry) {
   }
   if (entry.mode === 'flags' || entry.mode === 'logos') {
     return 'flags_logos';
+  }
+  if (entry.mode === 'mix') {
+    return 'mix';
   }
   return 'clock';
 }
@@ -99,6 +102,8 @@ function normalizeEntry(entry, forcedBucketOrModuleId = null) {
       ? 'gap'
       : moduleId === 'flags_logos'
       ? forcedSubMode || entry.meta?.quizType || 'flags'
+      : moduleId === 'mix'
+      ? 'mix'
       : 'digital';
 
   const mode = forcedSubMode || entry.mode || defaultMode;
@@ -388,8 +393,34 @@ function formatShortDate(isoStr) {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 }
 
-function formatEntryBadge(entry, dict) {
+export function formatEntryBadge(entry, dict) {
   const moduleId = resolveEntryModuleId(entry);
+
+  if (moduleId === 'mix') {
+    const prefix = dict.badges?.mixPrefix || dict.modules?.mix?.navLabel || '🎲 Mix';
+    const included = Array.isArray(entry?.meta?.includedModules) ? entry.meta.includedModules : [];
+    const modulesDict = dict.modules && typeof dict.modules === 'object' ? dict.modules : {};
+    const seen = new Set();
+    const icons = [];
+    included.forEach(id => {
+      if (typeof id !== 'string' || id === 'mix' || seen.has(id)) return;
+      seen.add(id);
+      if (!Object.prototype.hasOwnProperty.call(modulesDict, id)) return;
+      const navLabel = modulesDict[id]?.navLabel;
+      if (typeof navLabel !== 'string') return;
+      const icon = navLabel.trim().split(/\s+/)[0];
+      if (icon) icons.push(icon);
+    });
+    const isRandom = entry?.meta?.selectionMode === 'random';
+    const modeLabel = isRandom
+      ? (dict.badges?.mixRandom || 'Losowy')
+      : (dict.badges?.mixBalanced || 'Zbalansowany');
+    const detail = icons.length > 0 ? icons.join('') : modeLabel;
+    return {
+      text: `${prefix} • ${detail}`,
+      className: 'bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md font-semibold'
+    };
+  }
 
   if (moduleId === 'math') {
     const grade = entry.meta?.grade || 1;
@@ -678,7 +709,7 @@ export async function submitTop10Score(lang = 'pl') {
     name: playerName,
     score: pending.score,
     moduleId: targetModuleId,
-    mode: pending.mode || 'digital',
+    mode: pending.mode || (targetModuleId === 'mix' ? 'mix' : 'digital'),
     meta: pending.meta || {},
     date: new Date().toISOString()
   };

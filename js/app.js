@@ -116,10 +116,17 @@ function updateShellLabels() {
     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-xl text-sm transition border border-slate-200';
 
   const questionTitle = document.getElementById('question-title');
-  if (questionTitle && modDict) {
+  if (questionTitle) {
+    const customTitle =
+      typeof activeMod?.getQuestionTitle === 'function'
+        ? activeMod.getQuestionTitle(appState.lang)
+        : '';
     const mode = activeMod?.getRankingPayload?.()?.mode;
     questionTitle.textContent =
-      (mode && modDict.questionTitleByMode?.[mode]) || modDict.questionTitle;
+      customTitle ||
+      (mode && modDict?.questionTitleByMode?.[mode]) ||
+      modDict?.questionTitle ||
+      '';
   }
 
   renderModuleTabs();
@@ -181,6 +188,7 @@ async function checkAnswer(selected, btnElement) {
     appState.autoNextTimeout = setTimeout(() => {
       const nextPayload = activeMod.generateQuestion(appState.lang, true);
       applyQuestionPayload(nextPayload);
+      updateShellLabels();
     }, 1200);
   } else {
     const achievedScore = !appState.answered ? appState.score : 0;
@@ -209,6 +217,19 @@ async function checkAnswer(selected, btnElement) {
   }
 }
 
+function setPanelVisible(visible) {
+  appState.panelVisible = Boolean(visible);
+  const panel = document.getElementById('teacher-panel');
+  if (!panel) return;
+  if (appState.panelVisible) {
+    panel.classList.remove('hidden');
+    panel.classList.add('flex');
+  } else {
+    panel.classList.remove('flex');
+    panel.classList.add('hidden');
+  }
+}
+
 function switchModule(moduleId) {
   clearAutoNext();
   appState.activeModuleId = moduleId;
@@ -221,7 +242,10 @@ function switchModule(moduleId) {
 
   activeMod.mountStage(stageContainer, appState.lang);
   activeMod.mountConfig(configContainer, appState.lang, {
-    onQuestionReady: (payload) => applyQuestionPayload(payload),
+    onQuestionReady: (payload) => {
+      applyQuestionPayload(payload);
+      updateShellLabels();
+    },
     onManualResetStreak: (hideAfter) => {
       appState.score = 0;
       if (hideAfter && appState.panelVisible) {
@@ -229,24 +253,22 @@ function switchModule(moduleId) {
       } else {
         updateShellLabels();
       }
+    },
+    onSwitchModule: (targetId, { openPanel = true } = {}) => {
+      const targetMod = MODULES.find(m => m.id === targetId);
+      if (!targetMod) return;
+      setPanelVisible(openPanel);
+      switchModule(targetMod.id);
     }
   });
 
-  updateShellLabels();
   const initialPayload = activeMod.generateQuestion(appState.lang, true);
   applyQuestionPayload(initialPayload);
+  updateShellLabels();
 }
 
 function togglePanel() {
-  appState.panelVisible = !appState.panelVisible;
-  const panel = document.getElementById('teacher-panel');
-  if (appState.panelVisible) {
-    panel.classList.remove('hidden');
-    panel.classList.add('flex');
-  } else {
-    panel.classList.remove('flex');
-    panel.classList.add('hidden');
-  }
+  setPanelVisible(!appState.panelVisible);
   updateShellLabels();
 }
 

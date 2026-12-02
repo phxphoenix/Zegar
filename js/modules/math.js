@@ -725,5 +725,15 @@ export const mathModule = {
         ops: [...state.ops]
       }
     };
+  },
+
+  getSettingsSummary(lang = 'pl') {
+    syncSettingsFromStorage();
+    const dict = i18n[lang] || i18n.pl;
+    const gradeLabel = dict.badges.gradeShort(state.grade);
+    const opsIcons = state.ops
+      .map(op => OP_BADGE_STYLES[op]?.icon || dict.math?.ops?.[op]?.symbol || op)
+      .join('');
+    return `${gradeLabel} • ${opsIcons}`;
   }
 };
