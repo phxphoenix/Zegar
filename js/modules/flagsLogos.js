@@ -627,5 +627,25 @@ export const flagsLogosModule = {
         categories: state.quizType === 'logos' ? [...state.logoCategories] : undefined
       }
     };
+  },
+
+  getSettingsSummary(lang = 'pl') {
+    syncSettingsFromStorage();
+    const dict = i18n[lang] || i18n.pl;
+    const flDict = dict.flags_logos;
+
+    if (state.quizType === 'logos') {
+      const catSummary =
+        state.logoCategories.length >= ALL_LOGO_CATEGORY_IDS.length
+          ? dict.badges.allCategories
+          : state.logoCategories.map(c => flDict.logoCategories[c]?.short || c).join(', ');
+      return `${dict.badges.logosPrefix} • ${catSummary}`;
+    }
+
+    const contSummary =
+      state.continents.length >= ALL_CONTINENT_IDS.length
+        ? dict.badges.allContinents
+        : state.continents.map(c => flDict.continents[c]?.short || c).join(', ');
+    return `${dict.badges.flagsPrefix} • ${contSummary}`;
   }
 };

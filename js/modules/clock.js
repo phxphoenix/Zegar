@@ -389,5 +389,12 @@ export const clockModule = {
       mode: state.mode,
       meta: { mode: state.mode }
     };
+  },
+
+  getSettingsSummary(lang = 'pl') {
+    syncSettingsFromStorage();
+    const dict = (i18n[lang] || i18n.pl).clock;
+    const rawLabel = state.mode === 'words' ? dict.modeWords : dict.modeDigital;
+    return rawLabel.split(' (')[0];
   }
 };

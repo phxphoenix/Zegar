@@ -1,6 +1,12 @@
 import { test, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { i18n } from '../js/i18n.js';
+import { createTestDOM } from './helpers/dom.js';
+import { MODULE_SETTINGS_STORAGE_KEY } from '../js/moduleSettings.js';
+import { clockModule } from '../js/modules/clock.js';
+import { mathModule } from '../js/modules/math.js';
+import { orthographyModule } from '../js/modules/orthography.js';
+import { flagsLogosModule } from '../js/modules/flagsLogos.js';
 
 describe('i18n - Słownik wielojęzyczny', () => {
   it('zawiera obsługę języka polskiego (pl) i angielskiego (en)', () => {
@@ -172,6 +178,112 @@ describe('i18n - Słownik wielojęzyczny', () => {
       assert.ok(clock.periods.morning);
       assert.ok(clock.periods.afternoon);
       assert.ok(clock.periods.evening);
+    }
+  });
+
+  it('posiada kompletne klucze słownika dla modułu mix w pl i en', () => {
+    for (const lang of ['pl', 'en']) {
+      const dict = i18n[lang];
+
+      assert.ok(dict.modules.mix, `Brak sekcji ${lang}.modules.mix`);
+      assert.strictEqual(typeof dict.modules.mix.navLabel, 'string');
+      assert.ok(dict.modules.mix.navLabel.length > 0);
+      assert.strictEqual(typeof dict.modules.mix.questionTitle, 'string');
+      assert.ok(dict.modules.mix.questionTitle.length > 0);
+
+      for (const badgeKey of ['mixPrefix', 'mixBalanced', 'mixRandom']) {
+        assert.strictEqual(typeof dict.badges[badgeKey], 'string', `Brak ${lang}.badges.${badgeKey}`);
+        assert.ok(dict.badges[badgeKey].length > 0, `Pusty string w ${lang}.badges.${badgeKey}`);
+      }
+
+      const mixDict = dict.mix;
+      assert.ok(mixDict, `Brak sekcji ${lang}.mix`);
+      const requiredMixStringKeys = [
+        'panelTitle',
+        'randomBtn',
+        'lblIncludedModules',
+        'lblSelectionMode',
+        'lblShowSourceBadge',
+        'lblInheritedSettings',
+        'inheritedSettingsHint',
+        'editModuleBtn',
+        'badgePrefix',
+        'defaultSummary'
+      ];
+      for (const key of requiredMixStringKeys) {
+        assert.strictEqual(typeof mixDict[key], 'string', `Brak stringa ${lang}.mix.${key}`);
+        assert.ok(mixDict[key].length > 0, `Pusty string w ${lang}.mix.${key}`);
+      }
+
+      assert.ok(mixDict.selectionModes, `Brak ${lang}.mix.selectionModes`);
+      for (const mode of ['balanced', 'random']) {
+        assert.ok(mixDict.selectionModes[mode], `Brak ${lang}.mix.selectionModes.${mode}`);
+        assert.strictEqual(typeof mixDict.selectionModes[mode].label, 'string');
+        assert.ok(mixDict.selectionModes[mode].label.length > 0);
+        assert.strictEqual(typeof mixDict.selectionModes[mode].short, 'string');
+        assert.ok(mixDict.selectionModes[mode].short.length > 0);
+      }
+    }
+  });
+});
+
+describe('Moduły źródłowe - getSettingsSummary(lang)', () => {
+  it('zwraca zwięzłe podsumowanie ustawień PL/EN odświeżone z localStorage bez uprzedniego montowania modułów', () => {
+    const env = createTestDOM();
+    try {
+      // Domyślne ustawienia przy pustym localStorage
+      assert.strictEqual(typeof clockModule.getSettingsSummary, 'function');
+      assert.strictEqual(typeof mathModule.getSettingsSummary, 'function');
+      assert.strictEqual(typeof orthographyModule.getSettingsSummary, 'function');
+      assert.strictEqual(typeof flagsLogosModule.getSettingsSummary, 'function');
+
+      assert.ok(clockModule.getSettingsSummary('pl').includes('Cyfrowy'));
+      assert.ok(clockModule.getSettingsSummary('en').includes('Digital'));
+
+      // Zapisujemy niestandardowe ustawienia bezpośrednio do localStorage (bez mountStage/mountConfig)
+      env.localStorage.setItem(
+        MODULE_SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          clock: { mode: 'words' },
+          math: { grade: 3, ops: ['mul'] },
+          orthography: { grade: 2, categories: ['u_o'], ruleFilter: 'explainable', quizMode: 'spot', showContextSentence: false },
+          flags_logos: { quizType: 'logos', continents: ['europe'], logoCategories: ['tech'] }
+        })
+      );
+
+      const clockPl = clockModule.getSettingsSummary('pl');
+      const clockEn = clockModule.getSettingsSummary('en');
+      assert.ok(clockPl.includes('Słownie'), `Oczekiwano trybu słownego w PL, otrzymano: ${clockPl}`);
+      assert.ok(clockEn.toLowerCase().includes('word'), `Oczekiwano trybu słownego w EN, otrzymano: ${clockEn}`);
+
+      const mathPl = mathModule.getSettingsSummary('pl');
+      const mathEn = mathModule.getSettingsSummary('en');
+      assert.ok(mathPl.includes('Kl. 3') && mathPl.includes('✖️'), `Nieoczekiwane podsumowanie math PL: ${mathPl}`);
+      assert.ok(mathEn.includes('Gr. 3') && mathEn.includes('✖️'), `Nieoczekiwane podsumowanie math EN: ${mathEn}`);
+
+      const orthoPl = orthographyModule.getSettingsSummary('pl');
+      const orthoEn = orthographyModule.getSettingsSummary('en');
+      assert.ok(orthoPl.includes('Kl. 2') && orthoPl.includes('Bystre oko') && orthoPl.includes('Ó / U'), `Nieoczekiwane podsumowanie ortho PL: ${orthoPl}`);
+      assert.ok(orthoEn.includes('Gr. 2') && orthoEn.includes('Sharp eye') && orthoEn.includes('Ó / U'), `Nieoczekiwane podsumowanie ortho EN: ${orthoEn}`);
+
+      const flLogosPl = flagsLogosModule.getSettingsSummary('pl');
+      const flLogosEn = flagsLogosModule.getSettingsSummary('en');
+      assert.ok(flLogosPl.includes('Logotypy') && flLogosPl.includes('Tech'), `Nieoczekiwane podsumowanie flags_logos PL: ${flLogosPl}`);
+      assert.ok(flLogosEn.includes('Logos') && flLogosEn.includes('Tech'), `Nieoczekiwane podsumowanie flags_logos EN: ${flLogosEn}`);
+
+      // Weryfikacja trybu flag z wybranym kontynentem
+      env.localStorage.setItem(
+        MODULE_SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          flags_logos: { quizType: 'flags', continents: ['europe'], logoCategories: ['tech'] }
+        })
+      );
+      const flFlagsPl = flagsLogosModule.getSettingsSummary('pl');
+      const flFlagsEn = flagsLogosModule.getSettingsSummary('en');
+      assert.ok(flFlagsPl.includes('Flagi') && flFlagsPl.includes('Europa'), `Nieoczekiwane podsumowanie flags PL: ${flFlagsPl}`);
+      assert.ok(flFlagsEn.includes('Flags') && flFlagsEn.includes('Europe'), `Nieoczekiwane podsumowanie flags EN: ${flFlagsEn}`);
+    } finally {
+      env.cleanup();
     }
   });
 });
