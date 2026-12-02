@@ -72,6 +72,10 @@ export const i18n = {
           flags: 'Do jakiego kraju należy ta flaga?',
           logos: 'Jakiej marki jest to logotyp?'
         }
+      },
+      mix: {
+        navLabel: '🎲 Mix',
+        questionTitle: 'Wylosowane pytanie ze wszystkich wybranych działów:'
       }
     },
 
@@ -83,6 +87,9 @@ export const i18n = {
       orthoPrefix: '✍️ Ortografia',
       flagsPrefix: '🚩 Flagi',
       logosPrefix: '🏷️ Logotypy',
+      mixPrefix: '🎲 Mix',
+      mixBalanced: 'Zbalansowany',
+      mixRandom: 'Losowy',
       allContinents: 'Wszystkie kontynenty',
       allCategories: 'Wszystkie kategorie',
       gradeShort: (g) => `Kl. ${g}`
@@ -239,6 +246,30 @@ export const i18n = {
       originLabel: '🌐 Kraj pochodzenia:',
       flagPrompt: 'Wskaż państwo, do którego należy powyższa flaga:',
       logoPrompt: 'Wskaż nazwę marki, do której należy ten symbol:'
+    },
+
+    // Moduł: Mix
+    mix: {
+      panelTitle: 'Konfiguracja Mix',
+      randomBtn: '🎲 Nowe pytanie',
+      lblIncludedModules: 'Włączone działy (wybierz min. 1)',
+      lblSelectionMode: 'Strategia losowania',
+      selectionModes: {
+        balanced: {
+          label: '🔄 Zbalansowany (bez powtórzeń z rzędu)',
+          short: 'Zbalansowany'
+        },
+        random: {
+          label: '🎲 Czysty los',
+          short: 'Losowy'
+        }
+      },
+      lblShowSourceBadge: '🏷️ Pokazuj plakietkę działu (skąd pochodzi pytanie)',
+      lblInheritedSettings: 'Aktywne ustawienia z wybranych działów',
+      inheritedSettingsHint: 'Mix korzysta z ustawień wybranych w poszczególnych działach. Kliknij „Zmień →”, aby je dostosować.',
+      editModuleBtn: 'Zmień →',
+      badgePrefix: '🎲 Mix',
+      defaultSummary: 'Ustawienia domyślne'
     }
   },
 
@@ -309,6 +340,10 @@ export const i18n = {
           flags: 'Which country does this flag belong to?',
           logos: 'Which brand does this logo belong to?'
         }
+      },
+      mix: {
+        navLabel: '🎲 Mix',
+        questionTitle: 'Random question from your selected subjects:'
       }
     },
 
@@ -319,6 +354,9 @@ export const i18n = {
       orthoPrefix: '✍️ Spelling',
       flagsPrefix: '🚩 Flags',
       logosPrefix: '🏷️ Logos',
+      mixPrefix: '🎲 Mix',
+      mixBalanced: 'Balanced',
+      mixRandom: 'Random',
       allContinents: 'All continents',
       allCategories: 'All categories',
       gradeShort: (g) => `Gr. ${g}`
@@ -474,6 +512,30 @@ export const i18n = {
       originLabel: '🌐 Country of origin:',
       flagPrompt: 'Pick the country that this flag belongs to:',
       logoPrompt: 'Pick the brand that this logo belongs to:'
+    },
+
+    // Module: Mix
+    mix: {
+      panelTitle: 'Mix Configuration',
+      randomBtn: '🎲 New question',
+      lblIncludedModules: 'Included subjects (pick at least 1)',
+      lblSelectionMode: 'Selection strategy',
+      selectionModes: {
+        balanced: {
+          label: '🔄 Balanced (no consecutive repeats)',
+          short: 'Balanced'
+        },
+        random: {
+          label: '🎲 Pure random',
+          short: 'Random'
+        }
+      },
+      lblShowSourceBadge: '🏷️ Show subject badge (question source)',
+      lblInheritedSettings: 'Active settings inherited from subjects',
+      inheritedSettingsHint: 'Mix uses each subject’s active settings. Click “Edit →” to customize them.',
+      editModuleBtn: 'Edit →',
+      badgePrefix: '🎲 Mix',
+      defaultSummary: 'Default settings'
     }
   }
 };

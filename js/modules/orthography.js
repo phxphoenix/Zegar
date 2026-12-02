@@ -640,5 +640,17 @@ export const orthographyModule = {
         quizMode: state.quizMode
       }
     };
+  },
+
+  getSettingsSummary(lang = 'pl') {
+    syncSettingsFromStorage();
+    const dict = i18n[lang] || i18n.pl;
+    const orthoDict = dict.orthography;
+    const gradeLabel = dict.badges.gradeShort(state.grade);
+    const modeLabel = orthoDict.quizModes[state.quizMode]?.short || state.quizMode;
+    const catLabels = state.categories
+      .map(c => orthoDict.categories[c]?.short || c)
+      .join(', ');
+    return `${gradeLabel} • ${modeLabel} (${catLabels})`;
   }
 };
